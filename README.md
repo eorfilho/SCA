@@ -1,36 +1,45 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# SCA Associados
 
-## Getting Started
+Protótipo local de uma aplicação web para gestão de associados, criado com React, TypeScript e Vite.
 
-First, run the development server:
+## Executar localmente
 
-```bash
+Requer Node.js 20.19+ ou 22.12+.
+
+```powershell
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Abra o endereço local mostrado pelo Vite (por padrão, `http://localhost:5173`).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Build de produção
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```powershell
+npm run build
+npm run preview
+```
 
-## Learn More
+## Estado atual
 
-To learn more about Next.js, take a look at the following resources:
+- Interface em português, adaptável a desktop, tablet e celular.
+- Navegação entre visão geral, associados, dependentes, movimentações e relatórios.
+- Busca e filtro de situação no diretório de associados.
+- O formulário de associado cria apenas uma entrada temporária em memória no navegador.
+- Sem credenciais Supabase, o app usa dados fictícios de demonstração.
+- Com Supabase configurado, o app exige login e permite consultar, criar e editar associados, dependentes e débitos, além do resumo mensal. Exclusão não é oferecida.
+- Formulários de associado (59 campos), dependente (9) e débito (10) incluem todos os campos das tabelas legadas `Associad`, `Depen` e `Movdeb`; os identificadores técnicos `sca_id` são gerados pelo banco e não editáveis.
+- Dependentes e débitos continuam vinculados por unidade e matrícula, com busca que trata zeros à esquerda nos códigos legados.
+- Relatórios: resume quantidade e valor dos débitos por mês no período escolhido, usando a função SQL `monthly_debit_summary` definida em `supabase/migrations/20261121141500_monthly_debit_summary.sql`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Configuração Supabase
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+1. Habilite Supabase Auth com email e senha e crie um usuário autorizado para teste.
+2. Confirme que as tabelas e campos correspondem às definições DDL instaladas em `public.associad`, `public.depen` e `public.movdeb`.
+3. Execute `supabase/migrations/20261122150000_enable_authenticated_record_writes.sql` no SQL Editor do projeto Supabase. A migration adiciona `sca_id` identity e índices únicos sem substituir linhas de negócio, concede `SELECT`, `INSERT` e `UPDATE` aos usuários `authenticated`, cria políticas RLS para esses dois tipos de gravação e revoga `DELETE`. Ela não exclui nem reinicializa dados.
+4. Copie `.env.example` para `.env.local` e preencha `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` com os valores do painel **Connect** do Supabase. Não compartilhe os valores no chat.
+5. Reinicie `npm run dev`, entre com a conta autorizada e valide leitura, criação e edição antes de uso operacional.
 
-## Deploy on Vercel
+Execute também a migration SQL para criar a função de agregação mensal antes de abrir **Relatórios**. Ela é `SECURITY INVOKER`, exige `EXECUTE` para `authenticated` e respeita os grants e RLS de `public.movdeb`.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+**Escopo de acesso:** a migration autoriza todos os usuários autenticados a inserir e atualizar qualquer linha nas três tabelas; não há política por usuário/linha. Use somente se o projeto restringir cadastro/convites aos usuários confiáveis pretendidos. As telas permitem visualizar e editar todos os campos do DDL, inclusive informações pessoais e valores financeiros. RLS/grants do Supabase são o limite de segurança; a interface não restringe os dados por coluna. Nunca use ou exponha `service_role`/secret key no front-end.
