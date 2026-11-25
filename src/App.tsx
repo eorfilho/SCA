@@ -4,11 +4,13 @@ import {
   ArrowUpRight,
   Bell,
   BriefcaseBusiness,
+  Building2,
   CalendarDays,
   ChartNoAxesCombined,
   Check,
   ChevronDown,
   CircleHelp,
+  Coins,
   Clock3,
   Download,
   FileText,
@@ -18,11 +20,13 @@ import {
   LogOut,
   LoaderCircle,
   Menu,
+  ReceiptText,
   Pencil,
   Plus,
   Search,
   ShieldCheck,
   SlidersHorizontal,
+  Ship,
   UsersRound,
   WalletCards,
   X,
@@ -30,10 +34,25 @@ import {
 import type { LucideIcon } from "lucide-react";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { RecordEditor } from "./components/RecordEditor";
-import { associateFields, debitFields, dependentFields, recordFieldNames } from "./lib/record-fields";
+import {
+  associateFields,
+  branchFields,
+  companyFields,
+  debitFields,
+  debitSheetFields,
+  dependentFields,
+  financialSheetFields,
+  mmoMovementFields,
+  recordFieldNames,
+  stevedorePaymentFields,
+  vesselFields,
+  type RecordField,
+} from "./lib/record-fields";
 import { supabaseClient } from "./lib/supabase";
 
 type PageId = "overview" | "associates" | "dependents" | "movements" | "reports";
+type LivePageId = "associates" | "dependents" | "movements" | "mmo-movements" | "reports" | "balance" | "branches" | "companies" | "vessels" | "financial-sheet" | "debit-sheet" | "stevedore-payments";
+type ReferenceTableName = "filial" | "empresa" | "navio" | "fichafin" | "fichadeb" | "Estiva01";
 type Status = "Ativo" | "Afastado" | "Inativo";
 
 type Associate = {
@@ -54,6 +73,42 @@ const navigation: { id: PageId; label: string; icon: LucideIcon }[] = [
   { id: "movements", label: "Movimentações", icon: WalletCards },
   { id: "reports", label: "Relatórios", icon: ChartNoAxesCombined },
 ];
+
+const referencePages: {
+  id: LivePageId;
+  label: string;
+  table: ReferenceTableName;
+  fields: RecordField[];
+  visibleFields: string[];
+  directoryTitle: string;
+  createTitle: string;
+  editTitle: string;
+  searchField: string;
+  searchPlaceholder: string;
+  icon: LucideIcon;
+}[] = [
+  { id: "branches", label: "Filiais", table: "filial", fields: branchFields, visibleFields: branchFields.map(({ key }) => key), directoryTitle: "Filiais cadastradas", createTitle: "Nova filial", editTitle: "Editar filial", searchField: "nom_fil", searchPlaceholder: "Buscar filial pelo nome...", icon: Building2 },
+  { id: "companies", label: "Empresas", table: "empresa", fields: companyFields, visibleFields: companyFields.map(({ key }) => key), directoryTitle: "Empresas cadastradas", createTitle: "Nova empresa", editTitle: "Editar empresa", searchField: "nom_emp", searchPlaceholder: "Buscar empresa pelo nome...", icon: Building2 },
+  { id: "vessels", label: "Embarcação", table: "navio", fields: vesselFields, visibleFields: vesselFields.map(({ key }) => key), directoryTitle: "Embarcações cadastradas", createTitle: "Nova embarcação", editTitle: "Editar embarcação", searchField: "nom_nav", searchPlaceholder: "Buscar embarcação pelo nome...", icon: Ship },
+  { id: "financial-sheet", label: "Ficha financeira", table: "fichafin", fields: financialSheetFields, visibleFields: ["cod_fil", "anomes_fin", "mat_ass", "nome", "bruto_fin", "liqui_fin", "geral_fin"], directoryTitle: "Fichas financeiras cadastradas", createTitle: "Nova ficha financeira", editTitle: "Editar ficha financeira", searchField: "mat_ass", searchPlaceholder: "Buscar ficha pela matrícula...", icon: Coins },
+  { id: "debit-sheet", label: "Ficha de débitos", table: "fichadeb", fields: debitSheetFields, visibleFields: debitSheetFields.map(({ key }) => key), directoryTitle: "Fichas de débitos cadastradas", createTitle: "Nova ficha de débitos", editTitle: "Editar ficha de débitos", searchField: "mat_ass", searchPlaceholder: "Buscar ficha pela matrícula...", icon: ReceiptText },
+  { id: "stevedore-payments", label: "Pagamento de estivadores", table: "Estiva01", fields: stevedorePaymentFields, visibleFields: stevedorePaymentFields.map(({ key }) => key), directoryTitle: "Pagamentos de estivadores", createTitle: "Novo pagamento de estivador", editTitle: "Editar pagamento de estivador", searchField: "COD_CARGA", searchPlaceholder: "Buscar pelo código da carga...", icon: Coins },
+];
+
+const livePageLabels: Record<LivePageId, string> = {
+  associates: "Associados",
+  dependents: "Dependentes",
+  movements: "Movimentações",
+  "mmo-movements": "Movimento MMO",
+  reports: "Relatórios",
+  balance: "Consulta de saldo",
+  branches: "Filiais",
+  companies: "Empresas",
+  vessels: "Embarcação",
+  "financial-sheet": "Ficha financeira",
+  "debit-sheet": "Ficha de débitos",
+  "stevedore-payments": "Pagamento de estivadores",
+};
 
 const startingAssociates: Associate[] = [
   { id: "000184", name: "Associado Exemplo 001", branch: "Matriz", category: "Efetivo", since: "12/04/2018", status: "Ativo" },
@@ -502,10 +557,42 @@ type DebitMovementRecord = {
   ref_deb: string | null;
 };
 
+type MmoMovementRecord = {
+  sca_id: number | string;
+  cod_fil: string | null;
+  dat_mmo: string | null;
+  cod_emp: string | null;
+  cod_nav: string | null;
+  local_mmo: string | null;
+  mat_ass: string | null;
+  doc_mmo: string | null;
+  peri1_mmo: string | null;
+  peri2_mmo: string | null;
+  vlrbr_mmo: number | string | null;
+  vlrlq_mmo: number | string | null;
+  vlrpr_mmo: number | string | null;
+  flag_mmo: string | null;
+  ref_mmo: string | null;
+  tipo_mmo: number | string | null;
+  ogmo_mmo: string | null;
+};
+
 type MonthlyDebitSummaryRecord = {
   month_start: string;
   movement_count: number | string;
   total_amount: number | string;
+};
+
+type MemberBalanceMonthRecord = {
+  month_start: string;
+  financial_total: number | string;
+  debit_total: number | string;
+  balance: number | string;
+};
+
+type BranchOption = {
+  cod_fil: string;
+  nom_fil: string | null;
 };
 
 type AssociateLookupRecord = {
@@ -627,7 +714,7 @@ function LiveAssociatesScreen({ client, session, signOutError, onSignOut }: {
   signOutError: string;
   onSignOut: () => Promise<void>;
 }) {
-  const [activePage, setActivePage] = useState<"associates" | "dependents" | "movements" | "reports">("associates");
+  const [activePage, setActivePage] = useState<LivePageId>("associates");
   const [records, setRecords] = useState<Associate[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(0);
@@ -697,11 +784,20 @@ function LiveAssociatesScreen({ client, session, signOutError, onSignOut }: {
         <div className="brand"><div className="brand-mark"><span>S</span></div><div className="brand-copy"><strong>SCA</strong><span>Gestão de associados</span></div></div>
         <div className="workspace-switcher"><div className="workspace-icon"><BriefcaseBusiness size={16} /></div><div className="workspace-copy"><strong>Associação</strong><span>Supabase conectado</span></div></div>
         <nav className="primary-nav" aria-label="Navegação principal">
-          <span className="nav-section-label">MENU PRINCIPAL</span>
+          <span className="nav-section-label">CADASTROS</span>
           <button className={`nav-link ${activePage === "associates" ? "nav-link--active" : ""}`} aria-current={activePage === "associates" ? "page" : undefined} onClick={() => setActivePage("associates")}><UsersRound size={18} /><span>Associados</span></button>
           <button className={`nav-link ${activePage === "dependents" ? "nav-link--active" : ""}`} aria-current={activePage === "dependents" ? "page" : undefined} onClick={() => setActivePage("dependents")}><HeartHandshake size={18} /><span>Dependentes</span></button>
+          {referencePages.map(({ id, label, icon: Icon }) => (
+            <button key={id} className={`nav-link ${activePage === id ? "nav-link--active" : ""}`} aria-current={activePage === id ? "page" : undefined} onClick={() => setActivePage(id)}>
+              <Icon size={18} /><span>{label}</span>
+            </button>
+          ))}
+          <span className="nav-section-label nav-section-label--spaced">MOVIMENTO</span>
           <button className={`nav-link ${activePage === "movements" ? "nav-link--active" : ""}`} aria-current={activePage === "movements" ? "page" : undefined} onClick={() => setActivePage("movements")}><WalletCards size={18} /><span>Movimentações</span></button>
+          <button className={`nav-link ${activePage === "mmo-movements" ? "nav-link--active" : ""}`} aria-current={activePage === "mmo-movements" ? "page" : undefined} onClick={() => setActivePage("mmo-movements")}><Ship size={18} /><span>Movimento MMO</span></button>
+          <span className="nav-section-label nav-section-label--spaced">OUTRAS OPÇÕES</span>
           <button className={`nav-link ${activePage === "reports" ? "nav-link--active" : ""}`} aria-current={activePage === "reports" ? "page" : undefined} onClick={() => setActivePage("reports")}><ChartNoAxesCombined size={18} /><span>Relatórios</span></button>
+          <button className={`nav-link ${activePage === "balance" ? "nav-link--active" : ""}`} aria-current={activePage === "balance" ? "page" : undefined} onClick={() => setActivePage("balance")}><Coins size={18} /><span>Consulta de saldo</span></button>
         </nav>
         <div className="sidebar-bottom">
           <div className="sidebar-help"><div className="help-icon"><ShieldCheck size={17} /></div><div><strong>Cadastro habilitado</strong><span>Sem opção de exclusão</span></div></div>
@@ -710,10 +806,10 @@ function LiveAssociatesScreen({ client, session, signOutError, onSignOut }: {
       </aside>
 
       <main className="main-panel">
-        <header className="topbar"><div className="breadcrumb"><span>SCA</span><span className="breadcrumb-divider">/</span><strong>{activePage === "associates" ? "Associados" : activePage === "dependents" ? "Dependentes" : activePage === "movements" ? "Movimentações" : "Relatórios"}</strong></div><div className="topbar-actions"><span className="live-session"><i /> Conectado</span><button className="button button--secondary signout-button" onClick={() => void onSignOut()}><LogOut size={15} />Sair</button></div></header>
+        <header className="topbar"><div className="breadcrumb"><span>SCA</span><span className="breadcrumb-divider">/</span><strong>{livePageLabels[activePage]}</strong></div><div className="topbar-actions"><span className="live-session"><i /> Conectado</span><button className="button button--secondary signout-button" onClick={() => void onSignOut()}><LogOut size={15} />Sair</button></div></header>
         <div className="page-content">
           <div className="demo-notice live-notice"><div className="demo-notice-icon"><ShieldCheck size={17} /></div><p><strong>Supabase conectado</strong><span> Criação e edição autenticadas; exclusão desabilitada.</span></p><span className="demo-pill">EDIÇÃO</span></div>
-          <div className="page-heading"><div><p className="eyebrow">GESTÃO DE CADASTROS</p><h1>{activePage === "associates" ? "Associados" : activePage === "dependents" ? "Dependentes" : activePage === "movements" ? "Movimentações" : "Relatórios"}</h1><p className="page-subtitle">{activePage === "associates" ? "Consulte e edite os campos do DDL do cadastro de associados." : activePage === "dependents" ? "Consulte dependentes vinculados a um associado." : activePage === "movements" ? "Consulte débitos e cobranças vinculados a um associado." : "Resumo mensal de débitos para o período selecionado."}</p></div>
+          <div className="page-heading"><div><p className="eyebrow">GESTÃO DE CADASTROS</p><h1>{livePageLabels[activePage]}</h1><p className="page-subtitle">{activePage === "associates" ? "Consulte e edite os campos do DDL do cadastro de associados." : activePage === "dependents" ? "Consulte dependentes vinculados a um associado." : activePage === "movements" ? "Consulte débitos e cobranças vinculados a um associado." : activePage === "mmo-movements" ? "Consulte movimentos de montante de mão de obra vinculados a um associado." : activePage === "reports" ? "Resumo mensal de débitos para o período selecionado." : activePage === "balance" ? "Calcule o saldo de uma matrícula entre fichas financeiras e fichas de débitos." : "Consulte, cadastre e edite registros deste módulo."}</p></div>
             {activePage === "associates" && <button className="button button--primary" onClick={() => setEditingAssociateId(null)}><Plus size={16} />Novo associado</button>}
           </div>
           {activePage === "associates" && <section className="panel directory-panel">
@@ -732,7 +828,12 @@ function LiveAssociatesScreen({ client, session, signOutError, onSignOut }: {
           </section>}
           {activePage === "dependents" && <LiveDependentsDirectory client={client} />}
           {activePage === "movements" && <LiveDebitMovementsDirectory client={client} />}
+          {activePage === "mmo-movements" && <LiveMmoMovementsDirectory client={client} />}
           {activePage === "reports" && <LiveMonthlyDebitReport client={client} />}
+          {activePage === "balance" && <LiveMemberBalanceReport client={client} />}
+          {referencePages.map((referencePage) => activePage === referencePage.id && (
+            <LiveReferenceDirectory key={referencePage.id} client={client} {...referencePage} />
+          ))}
           {activePage === "associates" && editingAssociateId !== undefined && <LiveRecordEditor
             key={editingAssociateId ?? "new-associate"}
             client={client}
@@ -1186,11 +1287,225 @@ function LiveDebitMovementsDirectory({ client }: { client: SupabaseClient }) {
   );
 }
 
+function LiveMmoMovementsDirectory({ client }: { client: SupabaseClient }) {
+  const [associateSearch, setAssociateSearch] = useState("");
+  const [associateQuery, setAssociateQuery] = useState("");
+  const [associateMatches, setAssociateMatches] = useState<SelectedAssociate[]>([]);
+  const [selectedAssociate, setSelectedAssociate] = useState<SelectedAssociate | null>(null);
+  const [movements, setMovements] = useState<MmoMovementRecord[]>([]);
+  const [movementCount, setMovementCount] = useState(0);
+  const [page, setPage] = useState(0);
+  const [refreshVersion, setRefreshVersion] = useState(0);
+  const [editingMovementId, setEditingMovementId] = useState<string | null | undefined>(undefined);
+  const [isSearching, setIsSearching] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [lookupError, setLookupError] = useState("");
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setAssociateQuery(associateSearch.trim()), 300);
+    return () => window.clearTimeout(timeout);
+  }, [associateSearch]);
+
+  useEffect(() => {
+    if (associateQuery.length < 2) {
+      setAssociateMatches([]);
+      setLookupError("");
+      setIsSearching(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    const searchAssociates = async () => {
+      setIsSearching(true);
+      setLookupError("");
+      try {
+        const { data, error } = await client
+          .from("associad")
+          .select("cod_fil,mat_ass,nom_ass")
+          .ilike("nom_ass", `%${associateQuery}%`)
+          .order("nom_ass", { ascending: true })
+          .limit(10)
+          .abortSignal(controller.signal);
+        if (controller.signal.aborted) return;
+        if (error) {
+          setAssociateMatches([]);
+          setLookupError(error.message);
+          return;
+        }
+
+        const matchesByKey = new Map<string, SelectedAssociate>();
+        for (const row of (data ?? []).filter(isAssociateLookupRecord)) {
+          const associate = {
+            branch: row.cod_fil,
+            membership: row.mat_ass,
+            name: row.nom_ass ?? "Nome não informado",
+          };
+          matchesByKey.set(`${associate.branch}:${associate.membership}`, associate);
+        }
+        setAssociateMatches(Array.from(matchesByKey.values()));
+      } catch (error: unknown) {
+        if (controller.signal.aborted) return;
+        setAssociateMatches([]);
+        setLookupError(error instanceof Error ? error.message : "Não foi possível buscar associados.");
+      } finally {
+        if (!controller.signal.aborted) setIsSearching(false);
+      }
+    };
+
+    void searchAssociates();
+    return () => controller.abort();
+  }, [associateQuery, client]);
+
+  useEffect(() => {
+    if (!selectedAssociate) {
+      setMovements([]);
+      setMovementCount(0);
+      setIsLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    const loadMovements = async () => {
+      setIsLoading(true);
+      setErrorMessage("");
+      try {
+        let request = client
+          .from("movmmo")
+          .select("sca_id,cod_fil,dat_mmo,cod_emp,cod_nav,local_mmo,mat_ass,doc_mmo,peri1_mmo,peri2_mmo,vlrbr_mmo,vlrlq_mmo,vlrpr_mmo,flag_mmo,ref_mmo,tipo_mmo,ogmo_mmo", { count: "exact" })
+          .order("dat_mmo", { ascending: false, nullsFirst: false })
+          .order("doc_mmo", { ascending: true })
+          .range(page * LIVE_PAGE_SIZE, (page + 1) * LIVE_PAGE_SIZE - 1)
+          .abortSignal(controller.signal);
+
+        const keyFilter = buildAssociatePairFilter(selectedAssociate.branch, selectedAssociate.membership);
+        if (keyFilter) {
+          request = request.or(keyFilter);
+        } else {
+          request = request.eq("cod_fil", selectedAssociate.branch).eq("mat_ass", selectedAssociate.membership);
+        }
+
+        const { data, error, count } = await request;
+        if (controller.signal.aborted) return;
+        if (error) {
+          setMovements([]);
+          setMovementCount(0);
+          setErrorMessage(error.message);
+          return;
+        }
+        const rows = (data ?? []).filter(isMmoMovementRecord);
+        setMovements(rows);
+        setMovementCount(count ?? 0);
+      } catch (error: unknown) {
+        if (controller.signal.aborted) return;
+        setMovements([]);
+        setMovementCount(0);
+        setErrorMessage(error instanceof Error ? error.message : "Não foi possível carregar os movimentos MMO.");
+      } finally {
+        if (!controller.signal.aborted) setIsLoading(false);
+      }
+    };
+
+    void loadMovements();
+    return () => controller.abort();
+  }, [client, page, refreshVersion, selectedAssociate]);
+
+  const selectAssociate = (associate: SelectedAssociate) => {
+    setSelectedAssociate(associate);
+    setAssociateSearch("");
+    setAssociateQuery("");
+    setAssociateMatches([]);
+    setPage(0);
+    setErrorMessage("");
+  };
+  const pageCount = Math.ceil(movementCount / LIVE_PAGE_SIZE);
+
+  return (
+    <section className="panel directory-panel dependent-directory">
+      <div className="dependent-lookup">
+        <div className="dependent-lookup-heading">
+          <span className="quick-action-icon quick-action-icon--green"><Ship size={18} /></span>
+          <div><h2>Montante de Mão de Obra</h2><p>Pesquise o associado para consultar os movimentos MMO vinculados.</p></div>
+        </div>
+        <label className="search-field dependent-search"><Search size={17} /><input value={associateSearch} onChange={(event) => {
+          setAssociateSearch(event.target.value);
+          setAssociateQuery("");
+          setAssociateMatches([]);
+          setLookupError("");
+          setSelectedAssociate(null);
+          setPage(0);
+        }} placeholder="Digite ao menos 2 letras do nome..." aria-label="Buscar associado para Movimento MMO" /><kbd>Nome</kbd></label>
+        {isSearching && <div className="lookup-hint"><LoaderCircle size={14} className="spinner" />Buscando associados autorizados...</div>}
+        {lookupError && <div className="inline-error" role="alert">Falha ao buscar associados: {lookupError}</div>}
+        {!isSearching && !lookupError && associateQuery.length >= 2 && associateMatches.length === 0 && <div className="lookup-hint">Nenhum associado encontrado.</div>}
+        {associateMatches.length > 0 && <div className="associate-match-list" role="listbox" aria-label="Resultados da busca de associados">
+          {associateMatches.map((associate) => (
+            <button className="associate-match" key={`${associate.branch}:${associate.membership}`} onClick={() => selectAssociate(associate)}>
+              <span className="avatar member-avatar member-avatar--0">{initials(associate.name)}</span>
+              <span className="associate-match-copy"><strong>{associate.name}</strong><small>Unidade {associate.branch || "—"} · Matrícula {associate.membership || "—"}</small></span>
+              <ArrowRight size={16} />
+            </button>
+          ))}
+        </div>}
+        {selectedAssociate && <div className="selected-associate"><span className="selected-check"><Check size={14} /></span><span><strong>{selectedAssociate.name}</strong><small>Unidade {selectedAssociate.branch || "—"} · Matrícula {selectedAssociate.membership || "—"}</small></span><button className="text-button" onClick={() => {
+          setSelectedAssociate(null);
+          setMovements([]);
+          setMovementCount(0);
+          setPage(0);
+        }}>Trocar</button></div>}
+      </div>
+
+      {selectedAssociate && <>
+        <div className="dependent-results-heading"><div><h2>Movimentos MMO vinculados</h2><p>{isLoading ? "Consultando registros autorizados..." : `${movementCount.toLocaleString("pt-BR")} registros encontrados`}</p></div><div className="record-actions"><button className="button button--primary" onClick={() => setEditingMovementId(null)}><Plus size={15} />Novo movimento MMO</button></div></div>
+        {errorMessage && <div className="live-error" role="alert"><ShieldCheck size={18} /><div><strong>Não foi possível carregar os movimentos MMO.</strong><span>{errorMessage}</span><small>Verifique o acesso SELECT à tabela "movmmo", a migration de acesso, o schema exposto e as políticas RLS.</small></div></div>}
+        {!errorMessage && isLoading && <div className="live-loading"><LoaderCircle size={19} className="spinner" />Carregando dados protegidos...</div>}
+        {!errorMessage && !isLoading && movements.length > 0 && <div className="table-scroll"><table className="data-table mmo-movement-table"><thead><tr><th>UNIDADE</th><th>DATA</th><th>EMPRESA</th><th>EMBARCAÇÃO</th><th>LOCAL</th><th>MATRÍCULA</th><th>DOCUMENTO</th><th>PERÍODO 1</th><th>PERÍODO 2</th><th>VALOR BRUTO</th><th>VALOR LÍQUIDO</th><th>PRÊMIO</th><th>INDICADOR</th><th>REFERÊNCIA</th><th>TIPO</th><th>OGMO</th><th>AÇÃO</th></tr></thead><tbody>
+          {movements.map((movement) => <tr key={String(movement.sca_id)}>
+            <td><span className="member-code">{movement.cod_fil ?? "—"}</span></td>
+            <td>{formatDatabaseDate(movement.dat_mmo)}</td>
+            <td><span className="member-code">{movement.cod_emp ?? "—"}</span></td>
+            <td><span className="member-code">{movement.cod_nav ?? "—"}</span></td>
+            <td>{movement.local_mmo ?? "—"}</td>
+            <td><span className="member-code">{movement.mat_ass ?? "—"}</span></td>
+            <td><span className="member-code">{movement.doc_mmo ?? "—"}</span></td>
+            <td>{movement.peri1_mmo ?? "—"}</td>
+            <td>{movement.peri2_mmo ?? "—"}</td>
+            <td className="movement-amount">{formatDebitAmount(movement.vlrbr_mmo)}</td>
+            <td className="movement-amount">{formatDebitAmount(movement.vlrlq_mmo)}</td>
+            <td className="movement-amount">{formatDebitAmount(movement.vlrpr_mmo)}</td>
+            <td><span className="member-code">{movement.flag_mmo ?? "—"}</span></td>
+            <td><span className="member-code">{movement.ref_mmo ?? "—"}</span></td>
+            <td><span className="member-code">{movement.tipo_mmo ?? "—"}</span></td>
+            <td><span className="member-code">{movement.ogmo_mmo ?? "—"}</span></td>
+            <td><button className="row-action" aria-label={`Editar movimento MMO ${movement.doc_mmo ?? ""}`} title="Editar movimento MMO" onClick={() => setEditingMovementId(String(movement.sca_id))}><Pencil size={15} /></button></td>
+          </tr>)}
+        </tbody></table></div>}
+        {!errorMessage && !isLoading && movements.length === 0 && <div className="empty-state"><Ship size={24} /><strong>Nenhum movimento MMO encontrado</strong><span>Não há movimentos visíveis vinculados a este associado.</span></div>}
+        <div className="table-pagination"><span>{movementCount > 0 ? `Página ${page + 1} de ${pageCount}` : "Nenhum registro"} · criação e edição</span><div><button disabled={page === 0 || isLoading} aria-label="Página anterior" onClick={() => setPage((current) => Math.max(0, current - 1))}>‹</button><button className="pagination-current">{page + 1}</button><button disabled={isLoading || page + 1 >= pageCount} aria-label="Próxima página" onClick={() => setPage((current) => current + 1)}>›</button></div></div>
+      </>}
+      {selectedAssociate && editingMovementId !== undefined && <LiveRecordEditor
+        key={editingMovementId ?? "new-mmo-movement"}
+        client={client}
+        table="movmmo"
+        title={editingMovementId === null ? "Novo movimento MMO" : "Editar movimento MMO"}
+        fields={mmoMovementFields}
+        recordId={editingMovementId}
+        defaults={editingMovementId === null ? linkedRecordDefaults(selectedAssociate, 2, 5) : undefined}
+        onClose={() => setEditingMovementId(undefined)}
+        onSaved={() => {
+          setEditingMovementId(undefined);
+          setRefreshVersion((current) => current + 1);
+        }}
+      />}
+    </section>
+  );
+}
+
 function LiveRecordEditor({ client, table, title, fields, recordId, defaults, onClose, onSaved }: {
   client: SupabaseClient;
-  table: "associad" | "depen" | "movdeb";
+  table: "associad" | "depen" | "movdeb" | "movmmo" | ReferenceTableName;
   title: string;
-  fields: typeof associateFields;
+  fields: RecordField[];
   recordId: string | null;
   defaults?: Record<string, unknown>;
   onClose: () => void;
@@ -1269,6 +1584,294 @@ function linkedRecordDefaults(associate: SelectedAssociate, branchWidth: number,
     cod_fil: normalizeCode(associate.branch, branchWidth),
     mat_ass: normalizeCode(associate.membership, membershipWidth),
   };
+}
+
+function LiveReferenceDirectory({ client, label, table, fields, visibleFields, directoryTitle, createTitle, editTitle, searchField, searchPlaceholder, icon: Icon }: {
+  client: SupabaseClient;
+  id: LivePageId;
+  label: string;
+  table: ReferenceTableName;
+  fields: RecordField[];
+  visibleFields: string[];
+  directoryTitle: string;
+  createTitle: string;
+  editTitle: string;
+  searchField: string;
+  searchPlaceholder: string;
+  icon: LucideIcon;
+}) {
+  const [records, setRecords] = useState<Record<string, unknown>[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(0);
+  const [searchText, setSearchText] = useState("");
+  const [search, setSearch] = useState("");
+  const [refreshVersion, setRefreshVersion] = useState(0);
+  const [editingRecordId, setEditingRecordId] = useState<string | null | undefined>(undefined);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      setSearch(searchText.trim());
+      setPage(0);
+    }, 300);
+    return () => window.clearTimeout(timeout);
+  }, [searchText]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const loadRecords = async () => {
+      setIsLoading(true);
+      setLoadError("");
+      try {
+        let request = client
+          .from(table)
+          .select("*", { count: "exact" })
+          .order("sca_id", { ascending: true })
+          .range(page * LIVE_PAGE_SIZE, (page + 1) * LIVE_PAGE_SIZE - 1)
+          .abortSignal(controller.signal);
+        if (search) request = request.ilike(searchField, `%${search}%`);
+
+        const { data, error, count } = await request;
+        if (controller.signal.aborted) return;
+        if (error) {
+          setRecords([]);
+          setTotal(0);
+          setLoadError(error.message);
+          return;
+        }
+        setRecords(data ?? []);
+        setTotal(count ?? 0);
+      } catch (error: unknown) {
+        if (controller.signal.aborted) return;
+        setRecords([]);
+        setTotal(0);
+        setLoadError(error instanceof Error ? error.message : "Não foi possível carregar os registros.");
+      } finally {
+        if (!controller.signal.aborted) setIsLoading(false);
+      }
+    };
+    void loadRecords();
+    return () => controller.abort();
+  }, [client, fields, label, page, refreshVersion, search, searchField, table]);
+
+  const pageCount = Math.ceil(total / LIVE_PAGE_SIZE);
+
+  return (
+    <section className="panel directory-panel">
+      <div className="directory-toolbar">
+        <div><h2><Icon size={16} />{directoryTitle}</h2><p>{isLoading ? "Consultando registros autorizados..." : `${total.toLocaleString("pt-BR")} registros encontrados`}</p></div>
+        <div className="directory-actions">
+          <label className="search-field"><Search size={17} /><input value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder={searchPlaceholder} aria-label={searchPlaceholder} /><kbd>Buscar</kbd></label>
+          <button className="button button--primary" onClick={() => setEditingRecordId(null)}><Plus size={16} />Novo cadastro</button>
+        </div>
+      </div>
+      {loadError && <div className="live-error" role="alert"><ShieldCheck size={18} /><div><strong>Não foi possível carregar o cadastro.</strong><span>{loadError}</span><small>Confirme o nome da tabela "{table}", os campos do DDL, a migration de acesso e as políticas RLS no Supabase.</small></div></div>}
+      {!loadError && isLoading && <div className="live-loading"><LoaderCircle size={19} className="spinner" />Carregando dados protegidos...</div>}
+      {!loadError && !isLoading && records.length > 0 && <div className="table-scroll">
+        <table className="data-table reference-table">
+          <thead><tr>{visibleFields.map((key) => <th key={key}>{key.toUpperCase()}</th>)}<th aria-label="Ação" /></tr></thead>
+          <tbody>{records.map((record) => (
+            <tr key={String(record.sca_id)}>
+              {visibleFields.map((key) => {
+                const field = fields.find((candidate) => candidate.key === key);
+                const value = record[key];
+                return <td key={key}>{field?.type === "date" && typeof value === "string" ? formatDatabaseDate(value) : typeof value === "boolean" ? value ? "Sim" : "Não" : value === null || value === undefined || value === "" ? "—" : String(value)}</td>;
+              })}
+              <td><button className="row-action" aria-label={`Editar ${label.toLocaleLowerCase("pt-BR")} ${String(record[searchField] ?? "")}`} title="Editar cadastro" onClick={() => setEditingRecordId(String(record.sca_id))}><Pencil size={15} /></button></td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>}
+      {!loadError && !isLoading && records.length === 0 && <div className="empty-state"><Icon size={24} /><strong>Nenhum registro encontrado</strong><span>{table === "Estiva01" ? search ? "Nenhum pagamento corresponde ao código da carga. Se a lista também fica vazia sem filtro, confirme a importação dos dados e o acesso SELECT/RLS." : "Não há pagamentos visíveis. Confirme se os dados foram importados e se o usuário tem acesso SELECT/RLS." : search ? "Tente outra busca." : "Não há registros visíveis para este usuário."}</span></div>}
+      <div className="table-pagination"><span>{total > 0 ? `Página ${page + 1} de ${pageCount}` : "Nenhum registro"} · criação e edição</span><div>
+        <button disabled={page === 0 || isLoading} aria-label="Página anterior" onClick={() => setPage((current) => Math.max(0, current - 1))}>‹</button>
+        <button className="pagination-current">{page + 1}</button>
+        <button disabled={isLoading || page + 1 >= pageCount} aria-label="Próxima página" onClick={() => setPage((current) => current + 1)}>›</button>
+      </div></div>
+      {editingRecordId !== undefined && <LiveRecordEditor
+        key={editingRecordId ?? `new-${table}`}
+        client={client}
+        table={table}
+        title={editingRecordId === null ? createTitle : editTitle}
+        fields={fields}
+        recordId={editingRecordId}
+        onClose={() => setEditingRecordId(undefined)}
+        onSaved={() => {
+          setEditingRecordId(undefined);
+          setRefreshVersion((current) => current + 1);
+        }}
+      />}
+    </section>
+  );
+}
+
+function LiveMemberBalanceReport({ client }: { client: SupabaseClient }) {
+  const defaultPeriod = getDefaultReportPeriod();
+  const [branches, setBranches] = useState<BranchOption[]>([]);
+  const [branchCode, setBranchCode] = useState("");
+  const [membership, setMembership] = useState("");
+  const [startDate, setStartDate] = useState(defaultPeriod.startDate);
+  const [endDate, setEndDate] = useState(defaultPeriod.endDate);
+  const [appliedFilters, setAppliedFilters] = useState<{
+    branchCode: string;
+    membership: string;
+    startDate: string;
+    endDate: string;
+  } | null>(null);
+  const [summary, setSummary] = useState<MemberBalanceMonthRecord[]>([]);
+  const [isLoadingBranches, setIsLoadingBranches] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
+  const [branchError, setBranchError] = useState("");
+  const [errorMessage, setErrorMessage] = useState("");
+  const [validationMessage, setValidationMessage] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const loadBranches = async () => {
+      setIsLoadingBranches(true);
+      setBranchError("");
+      try {
+        const { data, error } = await client
+          .from("filial")
+          .select("cod_fil,nom_fil")
+          .order("cod_fil", { ascending: true })
+          .abortSignal(controller.signal);
+        if (controller.signal.aborted) return;
+        if (error) {
+          setBranches([]);
+          setBranchError(error.message);
+          return;
+        }
+        const byCode = new Map<string, BranchOption>();
+        for (const row of data ?? []) {
+          if (typeof row.cod_fil !== "string" || (row.nom_fil !== null && typeof row.nom_fil !== "string")) continue;
+          if (!byCode.has(row.cod_fil)) byCode.set(row.cod_fil, row);
+        }
+        const options = Array.from(byCode.values());
+        setBranches(options);
+        setBranchCode((current) => current || options[0]?.cod_fil || "");
+      } catch (error: unknown) {
+        if (controller.signal.aborted) return;
+        setBranches([]);
+        setBranchError(error instanceof Error ? error.message : "Não foi possível carregar as filiais.");
+      } finally {
+        if (!controller.signal.aborted) setIsLoadingBranches(false);
+      }
+    };
+    void loadBranches();
+    return () => controller.abort();
+  }, [client]);
+
+  useEffect(() => {
+    if (!appliedFilters) {
+      setIsLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    const loadBalance = async () => {
+      setIsLoading(true);
+      setErrorMessage("");
+      try {
+        const { data, error } = await client
+          .rpc("member_period_balance", {
+            p_branch_code: appliedFilters.branchCode,
+            p_membership: appliedFilters.membership,
+            p_start_date: appliedFilters.startDate,
+            p_end_date: appliedFilters.endDate,
+          })
+          .abortSignal(controller.signal);
+        if (controller.signal.aborted) return;
+        if (error) {
+          setSummary([]);
+          setErrorMessage(error.message);
+          return;
+        }
+        if (!Array.isArray(data) || !data.every(isMemberBalanceMonthRecord)) {
+          setSummary([]);
+          setErrorMessage("A função de consulta retornou dados em formato inesperado.");
+          return;
+        }
+        setSummary(data);
+      } catch (error: unknown) {
+        if (controller.signal.aborted) return;
+        setSummary([]);
+        setErrorMessage(error instanceof Error ? error.message : "Não foi possível calcular o saldo.");
+      } finally {
+        if (!controller.signal.aborted) setIsLoading(false);
+      }
+    };
+    void loadBalance();
+    return () => controller.abort();
+  }, [appliedFilters, client]);
+
+  const submitFilters = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setValidationMessage("");
+    if (!branchCode || !membership.trim() || !startDate || !endDate) {
+      setValidationMessage("Informe a filial, a matrícula e as duas datas.");
+      return;
+    }
+    if (startDate > endDate) {
+      setValidationMessage("A data inicial deve ser anterior ou igual à data final.");
+      return;
+    }
+    setAppliedFilters({ branchCode, membership: membership.trim(), startDate, endDate });
+  };
+
+  const totals = summary.reduce((result, month) => ({
+    financial: result.financial + Number(month.financial_total),
+    debit: result.debit + Number(month.debit_total),
+    balance: result.balance + Number(month.balance),
+  }), { financial: 0, debit: 0, balance: 0 });
+
+  return (
+    <div className="monthly-report">
+      <div className="report-intro"><div className="report-intro-icon"><Coins size={22} /></div><div><strong>Saldo por filial, período e matrícula</strong><p>Saldo mensal calculado como Ficha financeira (geral_fin) menos Ficha de débitos (vlr_fin).</p></div></div>
+      <form className="report-filter-bar balance-filter-bar" onSubmit={submitFilters}>
+        <label className="report-filter-field">Filial
+          <select value={branchCode} onChange={(event) => setBranchCode(event.target.value)} disabled={isLoadingBranches || branches.length === 0} required>
+            <option value="">{isLoadingBranches ? "Carregando filiais..." : "Selecione uma filial"}</option>
+            {branches.map((branch, index) => <option key={`${branch.cod_fil}:${index}`} value={branch.cod_fil}>{branch.cod_fil}{branch.nom_fil ? ` · ${branch.nom_fil}` : ""}</option>)}
+          </select>
+        </label>
+        <label className="report-filter-field">Matrícula
+          <input type="text" inputMode="numeric" autoComplete="off" maxLength={5} value={membership} onChange={(event) => setMembership(event.target.value)} placeholder="Ex.: 00123" required />
+        </label>
+        <label className="report-filter-field">Data inicial
+          <input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} required />
+        </label>
+        <label className="report-filter-field">Data final
+          <input type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} required />
+        </label>
+        <button type="submit" className="button button--primary" disabled={isLoading || isLoadingBranches || branches.length === 0}><Filter size={15} />Consultar saldo</button>
+      </form>
+      {branchError && <div className="live-error" role="alert"><ShieldCheck size={18} /><div><strong>Não foi possível carregar as filiais.</strong><span>{branchError}</span><small>Confirme o acesso SELECT à tabela "filial" e as políticas RLS no Supabase.</small></div></div>}
+      {!branchError && !isLoadingBranches && branches.length === 0 && <p className="form-error" role="alert">Nenhuma filial está disponível para consulta.</p>}
+      {validationMessage && <p className="form-error report-validation" role="alert">{validationMessage}</p>}
+      {errorMessage && <div className="live-error" role="alert"><ShieldCheck size={18} /><div><strong>Não foi possível calcular o saldo.</strong><span>{errorMessage}</span><small>Confirme a função "member_period_balance", o acesso EXECUTE, e as permissões SELECT/RLS de "fichafin" e "fichadeb".</small></div></div>}
+      {!errorMessage && isLoading && <div className="live-loading"><LoaderCircle size={19} className="spinner" />Calculando saldo protegido...</div>}
+      {!errorMessage && !isLoading && appliedFilters && <>
+        <section className="report-summary-grid balance-summary-grid" aria-label="Totais do saldo no período">
+          <article className="panel report-summary-card"><span>FICHA FINANCEIRA · GERAL</span><strong>{formatDebitAmount(totals.financial)}</strong><small>total dos meses selecionados</small></article>
+          <article className="panel report-summary-card"><span>FICHA DE DÉBITOS</span><strong>{formatDebitAmount(totals.debit)}</strong><small>total dos meses selecionados</small></article>
+          <article className="panel report-summary-card"><span>SALDO</span><strong>{formatDebitAmount(totals.balance)}</strong><small>financeiro menos débitos</small></article>
+        </section>
+        <section className="panel monthly-report-table">
+          <div className="report-table-heading"><div><h2>Saldo por mês</h2><p>Filial {appliedFilters.branchCode} · Matrícula {appliedFilters.membership} · {formatDatabaseDate(appliedFilters.startDate)} a {formatDatabaseDate(appliedFilters.endDate)}</p><p>Período apurado por mês-calendário; os registros são mensais.</p></div></div>
+          {summary.length > 0 ? <div className="table-scroll"><table className="data-table"><thead><tr><th>MÊS</th><th>FICHA FINANCEIRA</th><th>FICHA DE DÉBITOS</th><th>SALDO</th></tr></thead><tbody>
+            {summary.map((month) => <tr key={month.month_start}>
+              <td className="report-month">{formatDatabaseMonth(month.month_start)}</td>
+              <td className="movement-amount">{formatDebitAmount(month.financial_total)}</td>
+              <td className="movement-amount">{formatDebitAmount(month.debit_total)}</td>
+              <td className="movement-amount">{formatDebitAmount(month.balance)}</td>
+            </tr>)}
+          </tbody></table></div> : <div className="empty-state"><Coins size={24} /><strong>Nenhum saldo encontrado</strong><span>Não há dados nas fichas para os filtros e meses selecionados.</span></div>}
+        </section>
+      </>}
+    </div>
+  );
 }
 
 function LiveMonthlyDebitReport({ client }: { client: SupabaseClient }) {
@@ -1407,6 +2010,18 @@ function isMonthlyDebitSummaryRecord(value: unknown): value is MonthlyDebitSumma
     && Number.isFinite(Number(row.total_amount));
 }
 
+function isMemberBalanceMonthRecord(value: unknown): value is MemberBalanceMonthRecord {
+  if (typeof value !== "object" || value === null) return false;
+  const row = value as Record<string, unknown>;
+  const validAmount = (field: string) => (typeof row[field] === "number" || typeof row[field] === "string")
+    && Number.isFinite(Number(row[field]));
+  return typeof row.month_start === "string"
+    && /^\d{4}-\d{2}-\d{2}$/.test(row.month_start)
+    && validAmount("financial_total")
+    && validAmount("debit_total")
+    && validAmount("balance");
+}
+
 function buildAssociatePairFilter(branch: string, membership: string) {
   if (!/^\d+$/.test(branch) || !/^\d+$/.test(membership)) return null;
 
@@ -1447,6 +2062,17 @@ function isDebitMovementRecord(value: unknown): value is DebitMovementRecord {
     .every((field) => row[field] === null || typeof row[field] === "string");
   return validId && textFieldsAreValid
     && (row.vlr_deb === null || typeof row.vlr_deb === "number" || typeof row.vlr_deb === "string");
+}
+
+function isMmoMovementRecord(value: unknown): value is MmoMovementRecord {
+  if (typeof value !== "object" || value === null) return false;
+  const row = value as Record<string, unknown>;
+  const validId = typeof row.sca_id === "number" || typeof row.sca_id === "string";
+  const textFieldsAreValid = ["cod_fil", "dat_mmo", "cod_emp", "cod_nav", "local_mmo", "mat_ass", "doc_mmo", "peri1_mmo", "peri2_mmo", "flag_mmo", "ref_mmo", "ogmo_mmo"]
+    .every((field) => row[field] === null || typeof row[field] === "string");
+  const numericFieldsAreValid = ["vlrbr_mmo", "vlrlq_mmo", "vlrpr_mmo", "tipo_mmo"]
+    .every((field) => row[field] === null || typeof row[field] === "number" || typeof row[field] === "string");
+  return validId && textFieldsAreValid && numericFieldsAreValid;
 }
 
 function formatDebitAmount(value: number | string | null) {

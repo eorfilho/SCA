@@ -33,8 +33,9 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .workspace-copy strong { color: #3b4a45; font-size: 12px; font-weight: 600; }
 .workspace-copy span { margin-top: 3px; color: #95a09c; font-size: 10px; }
 .workspace-chevron { color: #9aa5a1; }
-.primary-nav { display: flex; flex-direction: column; gap: 4px; }
+.primary-nav { display: flex; min-height: 0; flex: 1; flex-direction: column; gap: 4px; overflow-y: auto; margin-bottom: 12px; }
 .nav-section-label { margin: 0 10px 8px; color: #a1aaa6; font-size: 9px; font-weight: 700; letter-spacing: .1em; }
+.nav-section-label--spaced { margin-top: 16px; }
 .nav-link { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 42px; padding: 0 11px; border: 0; border-radius: 8px; color: #73817c; background: transparent; text-align: left; font-size: 12px; font-weight: 500; transition: background .16s ease, color .16s ease; }
 .nav-link:hover { color: var(--green-dark); background: #f4f8f6; }
 .nav-link--active { color: #14765e; background: #edf6f2; font-weight: 700; }
@@ -104,6 +105,8 @@ h1 { margin-bottom: 5px; color: #24352f; font-family: Manrope, "DM Sans", sans-s
 .panel { min-width: 0; padding: 18px; }
 .panel-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 15px; }
 .panel-heading h2, .directory-toolbar h2 { margin: 0 0 5px; color: #34443e; font-family: Manrope, sans-serif; font-size: 12px; font-weight: 700; }
+.directory-toolbar h2 { display: flex; align-items: center; gap: 7px; }
+.directory-toolbar h2 svg { color: #328067; }
 .panel-heading p, .directory-toolbar p { margin: 0; color: #97a19d; font-size: 9px; }
 .select-button { display: flex; height: 29px; align-items: center; gap: 8px; padding: 0 9px; border: 1px solid #e8edea; border-radius: 6px; color: #74817b; background: white; font-size: 9px; }
 .chart-summary { display: flex; align-items: baseline; gap: 8px; margin-top: 20px; }
@@ -217,10 +220,13 @@ h1 { margin-bottom: 5px; color: #24352f; font-family: Manrope, "DM Sans", sans-s
 .monthly-report .report-intro { margin-bottom: 0; }
 .report-filter-bar { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; padding: 14px; border: 1px solid #e8edeb; border-radius: 9px; background: #fff; }
 .report-filter-field { display: grid; min-width: 170px; gap: 5px; color: #78867f; font-size: 9px; font-weight: 600; }
-.report-filter-field input { height: 34px; padding: 0 9px; border: 1px solid #e6ebe8; border-radius: 7px; color: #46564f; background: #fff; font: inherit; }
+.report-filter-field input, .report-filter-field select { height: 34px; padding: 0 9px; border: 1px solid #e6ebe8; border-radius: 7px; color: #46564f; background: #fff; font: inherit; }
 .report-filter-bar .button { min-height: 34px; }
+.balance-filter-bar .report-filter-field { min-width: 150px; flex: 1 1 150px; }
+.balance-filter-bar .button { flex: 0 0 auto; }
 .report-validation { margin: -7px 0 0; }
 .report-summary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.balance-summary-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .report-summary-card { display: flex; min-height: 110px; flex-direction: column; justify-content: center; gap: 7px; }
 .report-summary-card > span { color: #91a099; font-size: 8px; font-weight: 700; letter-spacing: .07em; }
 .report-summary-card > strong { color: #354c40; font-size: 22px; font-weight: 600; }
@@ -307,6 +313,7 @@ h1 { margin-bottom: 5px; color: #24352f; font-family: Manrope, "DM Sans", sans-s
   .data-table { min-width: 720px; }
   .recent-panel .data-table { min-width: 650px; }
   .report-grid { grid-template-columns: 1fr; }
+  .balance-summary-grid { grid-template-columns: 1fr; }
   .report-card { min-height: 150px; }
   .page-footer { gap: 10px; font-size: 7px; }
   .page-footer span:last-child { text-align: right; }
@@ -335,6 +342,8 @@ h1 { margin-bottom: 5px; color: #24352f; font-family: Manrope, "DM Sans", sans-s
 .record-editor-loading .button { align-self: flex-end; }
 .dependent-table { min-width: 1040px; }
 .data-table.movement-table { min-width: 1240px; }
+.data-table.mmo-movement-table { min-width: 1700px; }
+.reference-table { min-width: 780px; }
 .live-notice { border-color: #dcece4; background: #f0f8f4; }
 .live-loading { display: flex; min-height: 190px; align-items: center; justify-content: center; gap: 9px; color: #71847a; font-size: 10px; }
 .live-error { display: flex; min-height: 150px; align-items: flex-start; justify-content: center; gap: 11px; padding: 38px 20px; color: #a45e50; }

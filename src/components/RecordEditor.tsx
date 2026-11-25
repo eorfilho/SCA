@@ -43,6 +43,8 @@ export function RecordEditor({ title, fields, record, defaults, onClose, onSave 
           return;
         }
         payload[field.key] = numericValue;
+      } else if (field.type === "boolean") {
+        payload[field.key] = value === "true";
       } else {
         payload[field.key] = rawValue;
       }
@@ -75,13 +77,24 @@ export function RecordEditor({ title, fields, record, defaults, onClose, onSave 
             {fields.map((field) => (
               <label className="form-field" key={field.key}>
                 {field.key.toUpperCase()}
-                <input
-                  type={field.type}
-                  step={field.type === "number" ? field.step : undefined}
-                  maxLength={field.type === "text" ? field.maxLength : undefined}
-                  value={values[field.key] ?? ""}
-                  onChange={(event) => setValues((current) => ({ ...current, [field.key]: event.target.value }))}
-                />
+                {field.type === "boolean" ? (
+                  <select
+                    value={values[field.key] ?? ""}
+                    onChange={(event) => setValues((current) => ({ ...current, [field.key]: event.target.value }))}
+                  >
+                    <option value="">Não informado</option>
+                    <option value="true">Sim</option>
+                    <option value="false">Não</option>
+                  </select>
+                ) : (
+                  <input
+                    type={field.type}
+                    step={field.type === "number" ? field.step : undefined}
+                    maxLength={field.type === "text" ? field.maxLength : undefined}
+                    value={values[field.key] ?? ""}
+                    onChange={(event) => setValues((current) => ({ ...current, [field.key]: event.target.value }))}
+                  />
+                )}
               </label>
             ))}
           </div>
